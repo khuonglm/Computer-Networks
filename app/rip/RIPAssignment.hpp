@@ -13,6 +13,10 @@
 
 namespace E {
 
+constexpr uint32_t RIPInfinity = 256;
+constexpr uint16_t RIPPort = 520;
+constexpr uint64_t RIPTimerNs = 5ULL * 1000000000ULL; // 5s timeout in ns
+constexpr uint32_t BroadcastIP = 0xFFFFFFFF; // 255.255.255.255 
 constexpr Size MaxCost = 20;
 constexpr Size calc_cost_lcm(size_t a) {
   return a == 1 ? 1 : std::lcm(a, calc_cost_lcm(a - 1));
@@ -50,20 +54,18 @@ __attribute__((packed));
 ;
 #endif
 
-struct rip_t {
-  struct rip_header_t header;
-  struct rip_entry_t entries[];
-}
-#if defined(HAVE_ATTR_PACK)
-__attribute__((packed));
-#else
-;
-#endif
 
 class RIPAssignment : public HostModule,
                       private RoutingInfoInterface,
                       public TimerModule {
 private:
+  std::unordered_map<uint32_t, uint16_t> dv_table;   // distance vector table: (ip, metric)
+  std::vector<uint32_t> my_interfaces; // ip
+  UUID timerUUID = 0;
+  void sendRIPResponse(uint32_t src_ip, uint32_t dst_ip);
+  void sendRIPRequest(uint32_t src_ip);
+  bool updateDV(std::vector<rip_entry_t>& entries, int in_port);
+  void broadcast();
   virtual void timerCallback(std::any payload) final;
 
 public:
